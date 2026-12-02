@@ -90,6 +90,12 @@ final class AppModel: ObservableObject {
         return query.isEmpty ? store.accounts : store.accounts.filter { $0.label.localizedStandardContains(query) }
     }
 
+    /// Touch ID is being asked for over an unlocked screen, such as before exporting.
+    var isConfirmingIdentity: Bool { lock.touchID != nil && !lock.isLocked }
+
+    /// Something is in front of the current screen.
+    var isBlocked: Bool { dialog != nil || isConfirmingIdentity }
+
     /// The add choices show on their own screen, and on the list while it's empty.
     var isChoosingHowToAdd: Bool { screen == .add || (screen == .list && store.accounts.isEmpty && store.loadError == nil) }
 

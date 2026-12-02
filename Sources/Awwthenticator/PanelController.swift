@@ -146,7 +146,7 @@ final class PanelController: NSObject {
 
     private func clickedOutside() {
         // Clicking the icon is handled by toggle(); system prompts belong to this app.
-        if iconFrame?.contains(NSEvent.mouseLocation) == true || model.lock.isAuthenticating { return }
+        if iconFrame?.contains(NSEvent.mouseLocation) == true || model.lock.isSystemAlertOpen { return }
         if model.staysOpen || model.dialog != nil { return }
         close()
     }
@@ -168,6 +168,10 @@ final class PanelController: NSObject {
                 return true
             }
             return false // the screen behind is disabled, so Tab and Space reach the buttons
+        }
+        if model.isConfirmingIdentity {
+            if key == kVK_Escape { model.lock.cancelAuthentication(); return true }
+            return false
         }
         if model.lock.isLocked {
             if key == kVK_Escape { close(); return true }
@@ -203,7 +207,7 @@ final class PanelController: NSObject {
 
     /// There is no menu bar menu, so the usual shortcuts are wired up here.
     private func handleCommand(_ key: String, shift: Bool) -> Bool {
-        let unlocked = !model.lock.isLocked && model.dialog == nil
+        let unlocked = !model.lock.isLocked && !model.isBlocked
         switch key {
         case "q": NSApp.terminate(nil)
         case "w": close()

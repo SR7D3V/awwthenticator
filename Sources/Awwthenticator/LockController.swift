@@ -9,7 +9,11 @@ final class LockController: ObservableObject {
     @Published private(set) var isEnabled: Bool
     @Published private(set) var errorText: String?
     @Published var timeout: Int { didSet { UserDefaults.standard.set(timeout, forKey: "lockTimeout") } }
-    private(set) var isAuthenticating = false
+    /// The Touch ID prompt to show in the panel.
+    @Published private(set) var touchID: TouchIDRequest?
+    private var systemAlert: LAContext?
+    var isSystemAlertOpen: Bool { systemAlert != nil }
+    private var isAuthenticating = false
     /// Gives the panel the keyboard back after the system dialog closes.
     var onAuthenticated: () -> Void = {}
 
@@ -46,6 +50,7 @@ final class LockController: ObservableObject {
 
     func panelClosed() {
         isPanelOpen = false
+        cancelAuthentication()
         guard isEnabled, !isLocked else { return }
         lockTask?.cancel()
         if timeout == 0 { lock(); return }
@@ -57,17 +62,18 @@ final class LockController: ObservableObject {
 
     func lock() {
         guard isEnabled else { return }
+        cancelAuthentication()
         lockTask?.cancel()
         isLocked = true
     }
 
     func unlock() async {
         guard isLocked, !isAuthenticating else { return }
+        errorText = nil
         do {
             try await authenticate(reason: "show your codes")
             // Closing the panel during the prompt means the person changed their mind.
             guard isPanelOpen else { return }
-            errorText = nil
             isLocked = false
         } catch { errorText = Self.isCancel(error) ? nil : error.localizedDescription }
     }
@@ -79,14 +85,46 @@ final class LockController: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: "lockEnabled")
     }
 
+    /// Asks for Touch ID in the panel. The Mac password can only be entered in a
+    /// system alert, so that appears if it's chosen or Touch ID isn't available.
     func authenticate(reason: String) async throws {
         guard !isAuthenticating else { throw LAError(.appCancel) } // one prompt at a time
         isAuthenticating = true
         defer {
+            touchID = nil
             isAuthenticating = false
             if isPanelOpen { onAuthenticated() }
         }
-        try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        let context = LAContext()
+        guard isPanelOpen, context.canEvaluatePolicy(TouchIDRequest.policy, error: nil) else {
+            try await askInSystemAlert(reason: reason, passwordOnly: false)
+            return
+        }
+        do {
+            let request = TouchIDRequest(context: context, reason: reason)
+            try await request.run { touchID = request }
+        } catch let error as LAError where [.userFallback, .biometryLockout, .biometryNotAvailable].contains(error.code) {
+            touchID = nil
+            try await askInSystemAlert(reason: reason, passwordOnly: true)
+        }
+    }
+
+    private func askInSystemAlert(reason: String, passwordOnly: Bool) async throws {
+        let context = LAContext()
+        systemAlert = context
+        defer { systemAlert = nil }
+        let passed: Bool
+        if passwordOnly, let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .devicePasscode, nil) {
+            passed = try await context.evaluateAccessControl(access, operation: .useItem, localizedReason: reason)
+        } else {
+            passed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        }
+        guard passed else { throw LAError(.authenticationFailed) }
+    }
+
+    func cancelAuthentication() {
+        touchID?.cancel()
+        systemAlert?.invalidate()
     }
 
     nonisolated static func isCancel(_ error: Error) -> Bool {

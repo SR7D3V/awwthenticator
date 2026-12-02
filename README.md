@@ -27,7 +27,26 @@ Awwthenticator generates the same codes as Google Authenticator. Open it from th
 
 ## Install
 
-Requires macOS 14 or later and Xcode.
+Requires macOS 14 or later. Works on Apple silicon and Intel.
+
+1. Download the DMG from [Releases](https://github.com/SR7D3V/awwthenticator/releases/latest).
+2. Open it and drag Awwthenticator to Applications.
+3. Open Awwthenticator. macOS will block it, because it isn't signed with a paid Apple developer account. Click **Done**.
+4. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway**.
+
+The app has no Dock icon. Look for the cat in the menu bar.
+
+After an update, macOS may ask to let Awwthenticator access data from other apps, and to use the Keychain. This is the app's own data from the previous version. Choose **Allow**, then enter your Mac password and choose **Always Allow**.
+
+To check the download, compare this with the SHA-256 in the release notes:
+
+```sh
+shasum -a 256 ~/Downloads/Awwthenticator-*.dmg
+```
+
+### Build from source
+
+Requires Xcode.
 
 ```sh
 git clone https://github.com/SR7D3V/awwthenticator.git
@@ -35,9 +54,7 @@ cd awwthenticator
 ./scripts/build.sh
 ```
 
-This builds the app and installs it in `/Applications`.
-
-The build uses your Apple signing certificate. You can create one for free in Xcode under Settings > Accounts > Manage Certificates. To build without one, run `SIGN_IDENTITY=- ./scripts/build.sh`. macOS will then ask for Keychain access again after each rebuild.
+This builds the app and installs it in `/Applications`. It uses your Apple signing certificate, which you can create for free in Xcode under Settings > Accounts > Manage Certificates. To build without one, run `SIGN_IDENTITY=- ./scripts/build.sh`.
 
 ## Shortcuts
 
@@ -66,8 +83,13 @@ Export supports 6- and 8-digit codes with a 30-second interval, which is all Goo
 ```sh
 swift test                    # run the tests
 ./scripts/build.sh debug      # build to .build/debug-app
+./scripts/build-dmg.sh        # build the installer to dist/
 open -n .build/debug-app/Awwthenticator.app --args --demo   # run with sample accounts
 ```
+
+## License
+
+[MIT](LICENSE)
 
 ## Credits
 

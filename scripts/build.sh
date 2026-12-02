@@ -1,20 +1,30 @@
 #!/bin/bash
 # Builds the app and installs the one copy at /Applications/Awwthenticator.app.
 # "debug" instead makes .build/debug-app/Awwthenticator.app, which supports --demo.
+# "dist <folder>" puts a copy for build-dmg.sh in <folder>: Apple silicon and Intel, with no certificate.
 # .build is hidden, so Spotlight never lists it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CONFIG="${1:-release}"
-if [ "$CONFIG" = debug ]; then DEST=".build/debug-app"; else DEST="/Applications"; fi
+MODE="${1:-release}"
+CONFIG=release
+ARCHS=()
+case "$MODE" in
+  release) DEST="/Applications" ;;
+  debug) CONFIG=debug; DEST=".build/debug-app" ;;
+  dist) DEST="${2:?Give a folder to build into}"; ARCHS=(--arch arm64 --arch x86_64); SIGN_IDENTITY=- ;;
+  *) echo "Usage: $0 [release|debug|dist <folder>]" >&2; exit 1 ;;
+esac
 
 # Sign outside the project: iCloud-synced folders add metadata that codesign rejects.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "${STAGE:?}"' EXIT
 APP="$STAGE/Awwthenticator.app"
 
-swift build -c "$CONFIG"
+swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"}
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$(swift build -c "$CONFIG" --show-bin-path)/Awwthenticator" "$APP/Contents/MacOS/"
+cp "$(swift build -c "$CONFIG" ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/Awwthenticator" "$APP/Contents/MacOS/"
+# Debug symbols include local file paths, which don't belong in a download.
+if [ "$MODE" = dist ]; then strip -S -x "$APP/Contents/MacOS/Awwthenticator"; fi
 cp Resources/Info.plist "$APP/Contents/"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 cp -R Resources/Fonts "$APP/Contents/Resources/"

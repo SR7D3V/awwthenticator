@@ -69,13 +69,6 @@ swift test                    # run the tests
 open -n .build/debug-app/Awwthenticator.app --args --demo   # run with sample accounts
 ```
 
-| Path | Contents |
-| --- | --- |
-| `Sources/AuthCore` | Code generation, link parsing, Google transfer format, Keychain storage |
-| `Sources/Awwthenticator` | Menu bar panel, screens, camera, and lock |
-| `scripts/icon` | App icon renderer |
-| `Tests` | RFC 4226 and RFC 6238 test vectors, parsing, and storage |
-
 ## Credits
 
 [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) is licensed under the [SIL Open Font License](Resources/Fonts/OFL.txt).

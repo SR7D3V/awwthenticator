@@ -85,10 +85,6 @@ final class PanelController: NSObject {
         let corner = topLeft()
         top = corner.y
         panel.setFrame(NSRect(x: corner.x, y: top - height, width: Self.width, height: height), display: true)
-        #if DEBUG
-        // For screenshots: don't take the keyboard or close on outside clicks.
-        if CommandLine.arguments.contains("--background") { panel.orderFrontRegardless(); return }
-        #endif
         panel.makeKeyAndOrderFront(nil)
         startMonitoring()
         model.lock.panelOpened()
@@ -225,18 +221,8 @@ final class PanelController: NSObject {
     }
 }
 
-#if DEBUG
-/// Counts panels that are still in memory, for --stress.
-@MainActor enum DebugCounter { static var liveViews = 0 }
-#endif
-
 /// Lets the first click act even when another app is in front.
 private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
-    #if DEBUG
-    required init(rootView: Content) { super.init(rootView: rootView); DebugCounter.liveViews += 1 }
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-    deinit { MainActor.assumeIsolated { DebugCounter.liveViews -= 1 } }
-    #endif
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

@@ -13,13 +13,11 @@ final class LockController: ObservableObject {
     /// Gives the panel the keyboard back after the system dialog closes.
     var onAuthenticated: () -> Void = {}
 
-    private let isDemo: Bool
     private var isPanelOpen = false
     private var lockTask: Task<Void, Never>?
 
-    init(demo: Bool, demoLocked: Bool) {
-        isDemo = demo
-        let enabled = demo ? demoLocked : UserDefaults.standard.bool(forKey: "lockEnabled")
+    init(demo: Bool) {
+        let enabled = !demo && UserDefaults.standard.bool(forKey: "lockEnabled")
         isEnabled = enabled
         isLocked = enabled
         timeout = UserDefaults.standard.integer(forKey: "lockTimeout")
@@ -43,7 +41,7 @@ final class LockController: ObservableObject {
     func panelOpened() {
         isPanelOpen = true
         lockTask?.cancel()
-        if isLocked, !isDemo { Task { await unlock() } }
+        if isLocked { Task { await unlock() } }
     }
 
     func panelClosed() {

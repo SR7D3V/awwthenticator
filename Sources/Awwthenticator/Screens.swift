@@ -89,12 +89,7 @@ struct ManualView: View {
                 .buttonStyle(PixelButtonStyle(kind: .primary)).disabled(!canAdd)
         }
         .padding(Grid.gutter)
-        .onAppear {
-            naming = true
-            #if DEBUG
-            showMore = CommandLine.arguments.contains("--advanced")
-            #endif
-        }
+        .onAppear { naming = true }
         .onChange(of: key) { error = nil }
         .onSubmit { if canAdd { add() } }
     }

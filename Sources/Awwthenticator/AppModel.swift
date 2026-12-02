@@ -70,19 +70,9 @@ final class AppModel: ObservableObject {
         var vault: Vault = KeychainVault()
         var isDemo = false
         #if DEBUG
-        let arguments = CommandLine.arguments
-        if arguments.contains("--demo") { vault = MemoryVault(Demo.accounts); isDemo = true }
-        if arguments.contains("--demo-one") { vault = MemoryVault([Demo.accounts[0]]); isDemo = true }
-        if arguments.contains("--demo-many") {
-            vault = MemoryVault((1...14).map { OTPAccount(issuer: "Service \($0)", name: "demo", secret: Data("demo-secret-\($0)".utf8)) })
-            isDemo = true
-        }
-        if arguments.contains("--demo-empty") { vault = MemoryVault(); isDemo = true }
-        if arguments.contains("--test-vault") { vault = KeychainVault(service: "com.awwthenticator.test"); isDemo = true }
-        lock = LockController(demo: isDemo, demoLocked: arguments.contains("--demo-locked"))
-        #else
-        lock = LockController(demo: isDemo, demoLocked: false)
+        if CommandLine.arguments.contains("--demo") { vault = MemoryVault(Demo.accounts); isDemo = true }
         #endif
+        lock = LockController(demo: isDemo)
         store = AccountStore(vault: vault)
         lockWatcher = lock.$isLocked.removeDuplicates().sink { [weak self] locked in
             guard let self else { return }

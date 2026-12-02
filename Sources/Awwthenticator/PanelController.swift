@@ -19,6 +19,12 @@ final class PanelController: NSObject {
     private var previousApp: NSRunningApplication?
     private var monitors: [Any] = []
 
+    /// macOS can report a click on the icon twice: to the icon, and as a click outside
+    /// the panel, in either order. Reports this close together are the same click.
+    private static let sameClick: TimeInterval = 0.4
+    private var openedAt = Date.distantPast
+    private var closedByClick = Date.distantPast
+
     init(model: AppModel) {
         self.model = model
         // Non-activating: typing works here while the app you came from stays in front.
@@ -41,7 +47,7 @@ final class PanelController: NSObject {
         item.button?.setAccessibilityLabel("Awwthenticator")
         item.button?.target = self
         item.button?.action = #selector(clicked)
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
 
         model.showPanel = { [weak self] in self?.show() }
         model.closePanel = { [weak self] in self?.close() }
@@ -60,7 +66,11 @@ final class PanelController: NSObject {
     }
 
     @objc private func clicked() {
-        guard NSApp.currentEvent?.type == .rightMouseUp else { toggle(); return }
+        guard NSApp.currentEvent?.type == .rightMouseDown else {
+            // This click may have just closed the panel as an outside click. Don't reopen it.
+            if Date.now.timeIntervalSince(closedByClick) > Self.sameClick { toggle() }
+            return
+        }
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings…", action: #selector(openSettingsScreen), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -86,6 +96,7 @@ final class PanelController: NSObject {
         top = corner.y
         panel.setFrame(NSRect(x: corner.x, y: top - height, width: Self.width, height: height), display: true)
         panel.makeKeyAndOrderFront(nil)
+        openedAt = .now
         startMonitoring()
         model.lock.panelOpened()
     }
@@ -106,6 +117,15 @@ final class PanelController: NSObject {
     private var iconFrame: NSRect? {
         guard let button = item.button, let window = button.window else { return nil }
         return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
+    /// The clickable area is the full height of the menu bar, taller than the icon itself.
+    private var isMouseOverIcon: Bool {
+        guard let icon = iconFrame, let screen = NSScreen.screens.first(where: { $0.frame.intersects(icon) }) else { return false }
+        let mouse = NSEvent.mouseLocation
+        // An auto-hiding menu bar isn't excluded from visibleFrame, so fall back to the icon.
+        let bottom = min(icon.minY, screen.visibleFrame.maxY)
+        return mouse.x >= icon.minX - 4 && mouse.x <= icon.maxX + 4 && mouse.y >= bottom && mouse.y <= screen.frame.maxY
     }
 
     private func resize(to newHeight: CGFloat) {
@@ -145,10 +165,10 @@ final class PanelController: NSObject {
     }
 
     private func clickedOutside() {
-        // Clicking the icon is handled by toggle(); system prompts belong to this app.
-        if iconFrame?.contains(NSEvent.mouseLocation) == true || model.lock.isSystemAlertOpen { return }
-        if model.staysOpen || model.dialog != nil { return }
+        if isMouseOverIcon || Date.now.timeIntervalSince(openedAt) < Self.sameClick { return } // handled by clicked()
+        if model.lock.isSystemAlertOpen || model.staysOpen || model.dialog != nil { return }
         close()
+        closedByClick = .now
     }
 
     private func handle(_ event: NSEvent) -> Bool {

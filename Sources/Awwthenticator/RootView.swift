@@ -57,11 +57,15 @@ struct RootView: View {
                 }
                 // Invisible copy, so a short screen grows to fit the dialog.
                 if let dialog = model.dialog { DialogBox(dialog: dialog).hidden() }
+                else if model.isConfirmingIdentity, let request = lock.touchID { TouchIDBox(request: request, isLive: false).hidden() }
             }
-            .disabled(model.dialog != nil).accessibilityHidden(model.dialog != nil)
+            .disabled(model.isBlocked).accessibilityHidden(model.isBlocked)
             .frame(maxWidth: .infinity)
             .background(dropping ? Color.gold : .cream)
-            .overlay { if let dialog = model.dialog { DialogView(dialog: dialog) } }
+            .overlay {
+                if let dialog = model.dialog { Modal { DialogBox(dialog: dialog) } }
+                else if model.isConfirmingIdentity, let request = lock.touchID { Modal { TouchIDBox(request: request, isLive: true) } }
+            }
             .clipShape(PixelRect(unit: 3, steps: 1))
             .padding(3)
             .background(PixelRect(unit: 3).fill(Color.ink))
@@ -81,7 +85,7 @@ struct RootView: View {
     private var titleBar: some View {
         HStack(spacing: 8) {
             if !lock.isLocked, model.screen != .list {
-                IconButton(icon: PixelArt.back, label: "Back") { model.goBack() }.disabled(model.dialog != nil)
+                IconButton(icon: PixelArt.back, label: "Back") { model.goBack() }.disabled(model.isBlocked)
             } else {
                 Sprite(rows: PixelArt.heart)
             }
@@ -89,7 +93,7 @@ struct RootView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if !lock.isLocked, model.screen == .list {
-                IconButton(icon: PixelArt.gear, label: "Settings") { model.screen = .settings }.disabled(model.dialog != nil)
+                IconButton(icon: PixelArt.gear, label: "Settings") { model.screen = .settings }.disabled(model.isBlocked)
             }
             IconButton(icon: PixelArt.close, label: "Close") { model.closePanel() }
         }
@@ -165,13 +169,14 @@ struct Mascot: View {
     }
 }
 
-struct DialogView: View {
-    let dialog: Dialog
+/// Dims the screen behind a box.
+private struct Modal<Box: View>: View {
+    @ViewBuilder let box: Box
 
     var body: some View {
         ZStack {
             Color.ink.opacity(0.45)
-            DialogBox(dialog: dialog)
+            box
         }
         .accessibilityAddTraits(.isModal)
     }
@@ -193,9 +198,40 @@ private struct DialogBox: View {
             }
             .padding(.top, 4)
         }
-        .padding(Grid.gutter).pixelBox(.cream, unit: 3)
-        .background(PixelRect(unit: 3).fill(Color.ink).offset(x: 4, y: 4))
-        .padding(Grid.gutter)
+        .modalBox()
+    }
+}
+
+/// Asks for Touch ID before something sensitive. The copy used for sizing isn't live.
+private struct TouchIDBox: View {
+    let request: TouchIDRequest
+    let isLive: Bool
+    @EnvironmentObject private var lock: LockController
+
+    var body: some View {
+        VStack(spacing: Grid.group) {
+            Text("Touch ID to \(request.reason)").font(.body8).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if isLive { TouchIDView(request: request).id(request.id) } else { Color.clear }
+            }
+            .frame(width: TouchIDView.size, height: TouchIDView.size)
+            HStack(spacing: Grid.item) {
+                Button { lock.cancelAuthentication() } label: { Text("Cancel").frame(maxWidth: .infinity) }
+                Button { request.usePassword() } label: { Text("Use password").fixedSize() }
+            }
+            .buttonStyle(PixelButtonStyle())
+        }
+        .frame(maxWidth: .infinity)
+        .modalBox()
+    }
+}
+
+private extension View {
+    func modalBox() -> some View {
+        padding(Grid.gutter).pixelBox(.cream, unit: 3)
+            .background(PixelRect(unit: 3).fill(Color.ink).offset(x: 4, y: 4))
+            .padding(Grid.gutter)
     }
 }
 
@@ -205,10 +241,16 @@ struct LockView: View {
     var body: some View {
         VStack(spacing: Grid.group) {
             Sprite(rows: PixelArt.cat(.asleep), pixel: 4)
-            Text("Locked").font(.title8)
+            Text(lock.touchID == nil ? "Locked" : "Touch ID to unlock").font(.title8)
             if let error = lock.errorText { Text(error).font(.small8).foregroundStyle(Color.rose).multilineTextAlignment(.center) }
-            Button { Task { await lock.unlock() } } label: { Text("Unlock").frame(maxWidth: .infinity) }
-                .buttonStyle(PixelButtonStyle(kind: .primary))
+            if let request = lock.touchID {
+                TouchIDView(request: request).id(request.id).frame(width: TouchIDView.size, height: TouchIDView.size)
+                Button { request.usePassword() } label: { Text("Use password").frame(maxWidth: .infinity) }
+                    .buttonStyle(PixelButtonStyle())
+            } else {
+                Button { Task { await lock.unlock() } } label: { Text("Unlock").frame(maxWidth: .infinity) }
+                    .buttonStyle(PixelButtonStyle(kind: .primary))
+            }
         }
         .padding(.horizontal, Grid.gutter).padding(.top, 32).padding(.bottom, Grid.gutter)
     }

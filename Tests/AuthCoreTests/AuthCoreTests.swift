@@ -112,6 +112,18 @@ final class AuthCoreTests: XCTestCase {
                        accounts.map { [$0.label, $0.secret.base64EncodedString(), "\($0.type)\($0.algorithm)\($0.digits)\($0.counter)"] })
     }
 
+    /// Google Authenticator keys imports by the name field, so a username shared
+    /// across sites must still give each account its own name.
+    func testTransferNamesCarryIssuer() throws {
+        let secret = Data(repeating: 1, count: 20)
+        let accounts = ["GitHub", "Discord", "Google", ""].map { OTPAccount(issuer: $0, name: "me@example.com", secret: secret) }
+        XCTAssertEqual(accounts.map(Migration.exportName),
+                       ["GitHub:me@example.com", "Discord:me@example.com", "Google:me@example.com", "me@example.com"])
+        let back = try OTPLink.parse(Migration.encode(accounts)[0]).accounts
+        XCTAssertEqual(back.map(\.issuer), ["GitHub", "Discord", "Google", ""])
+        XCTAssertEqual(back.map(\.name), Array(repeating: "me@example.com", count: 4))
+    }
+
     @MainActor func testStore() throws {
         let store = AccountStore(vault: MemoryVault())
         let s = Base32.decode(rfcSecret)!

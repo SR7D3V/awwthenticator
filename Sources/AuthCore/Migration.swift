@@ -66,6 +66,15 @@ public enum Migration {
         (account.type == .hotp || account.period == 30) && (account.digits == 6 || account.digits == 8)
     }
 
+    /// Google Authenticator writes "Issuer:name" here and treats the field as the
+    /// account's identity, so bare names that repeat (one email on several sites)
+    /// overwrite each other on import. Write it the same way.
+    static func exportName(_ account: OTPAccount) -> String {
+        let issuer = account.issuer
+        guard !issuer.isEmpty, !issuer.contains(":") else { return account.name }
+        return "\(issuer):\(account.name)"
+    }
+
     public static func encode(_ accounts: [OTPAccount], batchID: Int32 = .random(in: 1...Int32.max)) -> [String] {
         let exportable = accounts.filter(canExport)
         let chunks = stride(from: 0, to: exportable.count, by: accountsPerCode).map {
@@ -76,7 +85,7 @@ public enum Migration {
             for account in chunk {
                 var entry = ProtoWriter()
                 entry.bytes(1, account.secret)
-                entry.bytes(2, Data(account.name.utf8))
+                entry.bytes(2, Data(exportName(account).utf8))
                 entry.bytes(3, Data(account.issuer.utf8))
                 entry.varint(4, [.sha1: 1, .sha256: 2, .sha512: 3, .md5: 4][account.algorithm]!)
                 entry.varint(5, account.digits == 8 ? 2 : 1)

@@ -51,6 +51,22 @@ final class AuthCoreTests: XCTestCase {
         XCTAssertEqual(b.counter, 7)
     }
 
+    /// Some services form-encode the label, so "+" in the issuer part means a space.
+    /// A "+" in the account name is left alone: emails like me+tag@site.com use it.
+    func testPlusInLabel() throws {
+        func parse(_ link: String) throws -> [String] {
+            let a = try OTPLink.parse(link).accounts[0]
+            return [a.issuer, a.name]
+        }
+        let s = rfcSecret
+        XCTAssertEqual(try parse("otpauth://totp/Big+School+of+Things:me+tag@x.edu?secret=\(s)&issuer=Big%20School%20of%20Things"),
+                       ["Big School of Things", "me+tag@x.edu"])
+        XCTAssertEqual(try parse("otpauth://totp/Big+School:me@x.edu?secret=\(s)&issuer=Big+School"), ["Big School", "me@x.edu"])
+        XCTAssertEqual(try parse("otpauth://totp/My+Company:me+tag@x.com?secret=\(s)"), ["My Company", "me+tag@x.com"])
+        XCTAssertEqual(try parse("otpauth://totp/me+tag@x.com?secret=\(s)"), ["", "me+tag@x.com"])
+        XCTAssertEqual(try parse("otpauth://totp/Other:me@x.com?secret=\(s)&issuer=Big+School"), ["Big School", "Other:me@x.com"])
+    }
+
     func testBadLinks() {
         let s = rfcSecret
         for (link, error) in [

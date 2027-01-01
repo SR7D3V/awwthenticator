@@ -57,6 +57,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var counterCodes: [UUID: String] = [:]
     @Published private(set) var coolingDown: Set<UUID> = []
 
+    /// The account being reordered right now. `token` changes on every key press.
+    struct Push: Equatable {
+        let id: UUID
+        /// -1 up, 1 down.
+        let step: Int
+        /// It was already at the top or bottom.
+        let blocked: Bool
+        let token: Int
+    }
+    @Published private(set) var push: Push?
+    private var pushCount = 0
+    private var pushEnd: Task<Void, Never>?
+
     /// Stops the camera at once when the panel closes. Set while the camera screen is open.
     var stopCamera: () -> Void = {}
     /// The highlighted choice on the add screen.
@@ -127,6 +140,8 @@ final class AppModel: ObservableObject {
         copied = nil
         counterCodes = [:]
         addChoice = .screen
+        pushEnd?.cancel()
+        push = nil
     }
 
     func goBack() {
@@ -193,10 +208,31 @@ final class AppModel: ObservableObject {
         selection = list[min(max(current + step, 0), list.count - 1)].id
     }
 
-    func reorder(_ id: UUID, by step: Int) {
-        guard search.isEmpty, let i = store.accounts.firstIndex(where: { $0.id == id }),
-              store.accounts.indices.contains(i + step) else { return }
-        do { try store.move(from: [i], to: step > 0 ? i + 2 : i - 1) } catch { show(error, title: "Couldn't reorder") }
+    /// Moves an account one place. Also shows the cat pushing it, or bumping its head at either end.
+    func reorder(_ id: UUID, by step: Int, isRepeat: Bool = false) {
+        guard let i = store.accounts.firstIndex(where: { $0.id == id }) else { return }
+        guard search.isEmpty else { say("Clear search to reorder", happy: false); return }
+        let blocked = !store.accounts.indices.contains(i + step)
+        // Holding the key at an end would restart the bump over and over.
+        if blocked, isRepeat, push?.id == id { return }
+        let motion: Animation? = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            ? nil : .spring(response: 0.3, dampingFraction: 0.72)
+        do {
+            try withAnimation(motion) {
+                if !blocked { try store.move(from: [i], to: step > 0 ? i + 2 : i - 1) }
+                pushCount += 1
+                push = Push(id: id, step: step, blocked: blocked, token: pushCount)
+            }
+        } catch { show(error, title: "Couldn't reorder"); return }
+        AccessibilityNotification.Announcement(
+            blocked ? "Already at the \(step < 0 ? "top" : "bottom")" : "Moved to \(i + step + 1) of \(store.accounts.count)"
+        ).post()
+        pushEnd?.cancel()
+        pushEnd = Task {
+            try? await Task.sleep(for: .milliseconds(blocked ? 1000 : 750))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.15)) { push = nil }
+        }
     }
 
     func askToRemove(_ account: OTPAccount) {
@@ -362,6 +398,9 @@ enum Demo {
         OTPAccount(issuer: "Bank", name: "Savings", secret: Data("demo-secret-03".utf8), digits: 8, period: 60),
         OTPAccount(issuer: "Old VPN", name: "demo", secret: Data("demo-secret-04".utf8), type: .hotp),
         OTPAccount(issuer: "Work", name: "demo@example.com", secret: Data("demo-secret-05".utf8)),
+        // Long enough to scroll, and enough accounts that the list scrolls too.
+        OTPAccount(issuer: "University", name: "firstname.lastname@students.example.edu", secret: Data("demo-secret-06".utf8)),
+        OTPAccount(issuer: "Chat", name: "demo@example.com", secret: Data("demo-secret-07".utf8)),
     ]
 }
 #endif

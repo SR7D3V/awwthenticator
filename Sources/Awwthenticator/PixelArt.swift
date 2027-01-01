@@ -69,6 +69,44 @@ enum PixelArt {
         ".KKKKKKKKKKKKKK.",
     ]
 
+    /// The cat that reorders accounts. Below a row it reaches up to push it; above one
+    /// (`pressing`) it leans down on it. `dizzy` is after the row bounces back onto it.
+    static func pusher(pressing: Bool, dizzy: Bool) -> [String] {
+        let face = dizzy
+            ? ["..KWWKWWWWWWWWKWWK..", "..KWWWKWWWWWWKWWWK..", "..KWWKWWWKKWWWKWWK..", "..KWWWWWWKKWWWWWWK.."]
+            : ["..KWWWKWWWWWWKWWWK..", "..KWWWKWWWWWWKWWWK..", "..KWPPWWWKKWWWPPWK..", "..KWWWWWKWWKWWWWWK.."]
+        if pressing {
+            return [
+                "......K......K......",
+                ".....KWK....KWK.....",
+                ".....KPWK..KWPK.....",
+                "....KWPPWKKWPPWK....",
+                "...KWWWWWWWWWWWWK...",
+                "..KWWWWWWWWWWWWWWK..",
+            ] + face + [
+                ".KWKWWWWWWWWWWWWKWK.",
+                ".KWKKKKKKKKKKKKKKWK.",
+                "KWWWK..........KWWWK",
+                "KPPPK..........KPPPK",
+                ".KKK............KKK.",
+            ]
+        }
+        return [
+            ".KKK............KKK.",
+            "KPPPK..........KPPPK",
+            "KWWWK..........KWWWK",
+            ".KWK..K......K..KWK.",
+            ".KWK.KWK....KWK.KWK.",
+            ".KWK.KPWK..KWPK.KWK.",
+            ".KWKKWPPWKKWPPWKKWK.",
+            ".KWWWWWWWWWWWWWWWWK.",
+            "..KWWWWWWWWWWWWWWK..",
+        ] + face + [
+            "...KWWWWWWWWWWWWK...",
+            "....KKKKKKKKKKKK....",
+        ]
+    }
+
     static let heart = [".KK.KK.", "KPWKPPK", "KPPPPPK", "KPPPPDK", ".KPPDK.", "..KDK..", "...K..."]
     static let star = ["...K...", "..KYK..", "KKKYKKK", "KYYYYYK", ".KYYYK.", "KYYKYYK", "KKK.KKK"]
     static let gear = ["..K.K..", ".KKKKK.", "KKK.KKK", ".K...K.", "KKK.KKK", ".KKKKK.", "..K.K.."]

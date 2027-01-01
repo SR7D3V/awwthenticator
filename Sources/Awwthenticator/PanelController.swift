@@ -215,7 +215,7 @@ final class PanelController: NSObject {
         switch key {
         case kVK_DownArrow, kVK_UpArrow:
             let step = key == kVK_DownArrow ? 1 : -1
-            if flags == .option, let id = model.selection { model.reorder(id, by: step) } else { model.moveSelection(by: step) }
+            if flags == .option, let id = model.selection { model.reorder(id, by: step, isRepeat: event.isARepeat) } else { model.moveSelection(by: step) }
             return true
         case kVK_Return, kVK_ANSI_KeypadEnter:
             guard !event.isARepeat, let account = model.matches.first(where: { $0.id == model.selection }) else { return true }

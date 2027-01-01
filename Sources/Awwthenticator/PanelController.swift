@@ -235,6 +235,8 @@ final class PanelController: NSObject {
         case "w": close()
         case "n" where unlocked: model.screen = .add
         case "," where unlocked: model.screen = .settings
+        case "?" where unlocked: model.screen = .help
+        case "/" where unlocked && shift: model.screen = .help // Command-? on layouts that report "/"
         case "v" where unlocked && [.list, .add].contains(model.screen) && model.pasteImport(): break
         case "v": NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
         case "c": NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil)

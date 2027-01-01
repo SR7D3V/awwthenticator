@@ -124,7 +124,7 @@ struct RootView: View {
             return model.isArranging ? "Drag to reorder, click to rename" : "Press Return to copy"
         case .add: return "Paste or drop an image"
         case .export: return "Don't share this code"
-        case .camera, .manual, .settings, .edit: return ""
+        case .camera, .manual, .settings, .edit, .help: return ""
         }
     }
 
@@ -136,6 +136,7 @@ struct RootView: View {
         case .manual: ManualView()
         case .settings: SettingsView()
         case .export: ExportView(accounts: store.accounts)
+        case .help: HelpView()
         case .edit(let id): if let account = store.accounts.first(where: { $0.id == id }) { EditView(account: account) }
         }
     }

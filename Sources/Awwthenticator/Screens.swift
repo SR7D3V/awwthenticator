@@ -181,7 +181,11 @@ struct SettingsView: View {
             Text("Keys are stored only on this Mac.")
                 .font(.small8).foregroundStyle(Color.inkSoft).fixedSize(horizontal: false, vertical: true)
             DottedLine()
-            Button { NSApp.terminate(nil) } label: { Text("Quit").frame(maxWidth: .infinity) }.buttonStyle(PixelButtonStyle())
+            HStack(spacing: Grid.item) {
+                Button { model.screen = .help } label: { Text("Help").frame(maxWidth: .infinity) }.help("Help (⌘?)")
+                Button { NSApp.terminate(nil) } label: { Text("Quit").frame(maxWidth: .infinity) }
+            }
+            .buttonStyle(PixelButtonStyle())
         }
         .padding(Grid.gutter)
     }
@@ -191,6 +195,87 @@ struct SettingsView: View {
         catch { model.show(error, title: "Couldn't update setting") }
         opensAtLogin = SMAppService.mainApp.status == .enabled
         if on, SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+}
+
+/// What the app can do, briefly, and every shortcut.
+struct HelpView: View {
+    private let topics: [(title: String, lines: [String])] = [
+        ("Codes", [
+            "Type to search. Up and Down choose an account.",
+            "Return or a click copies the code and closes the window.",
+            "Counter-based codes show Get code. Each press uses one up.",
+            "Long names scroll so you can read them.",
+        ]),
+        ("Adding", [
+            "Add scans your screen or the camera, opens an image, or takes a setup key.",
+            "You can also paste a QR code image or a setup link, or drop an image on the window.",
+        ]),
+        ("Reordering and renaming", [
+            "Press Edit, then drag an account by its grip.",
+            "Click an account while editing to rename it.",
+            "Option-Up and Option-Down move the chosen account. The cat helps.",
+        ]),
+        ("Removing", [
+            "Edit, click the account, then Remove. Say Yes, then confirm with Touch ID or your password.",
+            "Turn off two-factor on the site first.",
+        ]),
+        ("Your phone", [
+            "Settings > Export shows QR codes for Google Authenticator: Transfer accounts > Import.",
+            "To bring accounts here, scan Google's export with Add.",
+        ]),
+        ("Keeping keys safe", [
+            "Keys stay in this Mac's Keychain. The app has no network access.",
+            "Require unlock in Settings hides codes behind Touch ID or your password.",
+        ]),
+    ]
+
+    private let keys: [(keys: String, action: String)] = [
+        ("Control-Option-A", "Open or close from any app"),
+        ("Up, Down", "Choose an account"),
+        ("Return", "Copy the code"),
+        ("Option-Up, Down", "Move the account"),
+        ("Command-N", "Add an account"),
+        ("Command-V", "Import a copied QR code or link"),
+        ("Command-,", "Settings"),
+        ("Command-?", "This help"),
+        ("Escape", "Go back or close"),
+    ]
+
+    var body: some View {
+        ScrollView { content }
+            .scrollIndicators(.automatic)
+            .frame(height: 420)
+    }
+
+    var content: some View {
+            VStack(alignment: .leading, spacing: Grid.group) {
+                ForEach(topics, id: \.title) { topic in
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(topic.title).font(.body8)
+                        ForEach(topic.lines, id: \.self) { line in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Sprite(rows: PixelArt.heart, pixel: 1)
+                                Text(line).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                DottedLine()
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Shortcuts").font(.body8)
+                    ForEach(keys, id: \.keys) { key in
+                        HStack(alignment: .firstTextBaseline, spacing: Grid.item) {
+                            Text(key.keys).font(.small8).frame(width: 170, alignment: .leading)
+                            Text(key.action).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .padding(Grid.gutter)
     }
 }
 

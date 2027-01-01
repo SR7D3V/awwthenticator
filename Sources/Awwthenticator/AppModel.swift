@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Screen: Equatable {
-    case list, add, camera, manual, settings, export
+    case list, add, camera, manual, settings, export, help
     case edit(UUID)
 
     var title: String {
@@ -15,6 +15,7 @@ enum Screen: Equatable {
         case .manual: "Enter setup key"
         case .settings: "Settings"
         case .export: "Export accounts"
+        case .help: "Help"
         case .edit: "Edit account"
         }
     }
@@ -148,7 +149,7 @@ final class AppModel: ObservableObject {
     }
 
     func goBack() {
-        screen = [.camera, .manual].contains(screen) ? .add : screen == .export ? .settings : .list
+        screen = [.camera, .manual].contains(screen) ? .add : [.export, .help].contains(screen) ? .settings : .list
     }
 
     // MARK: Feedback

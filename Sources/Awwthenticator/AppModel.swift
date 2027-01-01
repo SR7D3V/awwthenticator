@@ -238,15 +238,37 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Removing can lock someone out of a site, so it takes a click on Yes and then Touch ID or the Mac password.
+    /// No, or cancelling either step, keeps the account.
     func askToRemove(_ account: OTPAccount) {
         dialog = Dialog(
             title: "Remove \(account.label)?",
             message: "Turn off two-factor on the site first, or you may lose access.",
-            confirm: "Remove", cancel: "Cancel", isDanger: true, needsClick: true
+            confirm: "Yes", cancel: "No", isDanger: true, needsClick: true
         ) { [self] in
-            do { try store.remove(account.id); screen = .list; selection = store.accounts.first?.id; say("Removed \(account.label)", happy: false) }
-            catch { show(error, title: "Couldn't remove") }
+            Task {
+                do {
+                    try await lock.authenticate(reason: "remove \(account.label)")
+                } catch {
+                    if !LockController.isCancel(error) { show(error, title: "Couldn't verify identity") }
+                    return
+                }
+                guard !lock.isLocked else { return }
+                do {
+                    try store.remove(account.id)
+                    screen = .list
+                    selection = store.accounts.first?.id
+                    say("Removed \(account.label)", happy: false)
+                } catch { show(error, title: "Couldn't remove") }
+            }
         }
+    }
+
+    /// Puts an account at a new place, from a drop in the list.
+    func move(_ id: UUID, to index: Int) {
+        guard let i = store.accounts.firstIndex(where: { $0.id == id }), i != index else { return }
+        do { try store.move(from: [i], to: index > i ? index + 1 : index) } catch { show(error, title: "Couldn't reorder"); return }
+        AccessibilityNotification.Announcement("Moved to \(index + 1) of \(store.accounts.count)").post()
     }
 
     // MARK: Adding accounts

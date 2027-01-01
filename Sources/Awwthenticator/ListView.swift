@@ -10,8 +10,17 @@ struct ListView: View {
     /// Follows the number of accounts, not matches, so the window is still while you search.
     private var listHeight: CGFloat {
         let count = CGFloat(store.accounts.count)
+        if model.isArranging { return count > 10 ? 10 * AccountRow.tileHeight + 20 : count * AccountRow.tileHeight }
         return count > 6 ? 5 * Grid.row + 30 : count * Grid.row
     }
+
+    // The tile being dragged while arranging.
+    @State private var dragID: UUID?
+    @State private var dragFrom = 0
+    @State private var dragTo = 0
+    @State private var dragY: CGFloat = 0
+    private var pitch: CGFloat { AccountRow.tileHeight }
+    private var settle: Animation? { reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82) }
 
     var body: some View {
         let matches = model.matches
@@ -29,7 +38,7 @@ struct ListView: View {
                     }
                 }
                 .buttonStyle(PixelButtonStyle(kind: model.isArranging ? .primary : .plain))
-                .help(model.isArranging ? "Finish moving accounts" : "Move or rename accounts")
+                .help(model.isArranging ? "Finish arranging" : "Reorder or rename accounts")
                 .disabled(store.accounts.isEmpty)
                 Button { model.screen = .add } label: {
                     HStack(spacing: 7) { Sprite(rows: PixelArt.plus, tint: .ink); Text("Add") }
@@ -50,11 +59,17 @@ struct ListView: View {
                 ScrollViewReader { scroller in
                     ScrollView {
                         VStack(spacing: 0) {
-                            ForEach(matches) { account in
-                                AccountRow(account: account, position: positions[account.id] ?? 0).id(account.id)
-                                    .zIndex(model.push?.id == account.id ? 1 : 0) // the cat reaches over the next row
+                            ForEach(Array(matches.enumerated()), id: \.element.id) { index, account in
+                                AccountRow(account: account, position: dragID == nil ? positions[account.id] ?? 0 : slot(at: index, of: account.id) + 1,
+                                           isDragging: dragID == account.id)
+                                    .id(account.id)
+                                    .offset(y: offset(at: index, of: account.id, count: matches.count))
+                                    // Above the rest while dragged; the cat reaches over the next row.
+                                    .zIndex(dragID == account.id ? 2 : model.push?.id == account.id ? 1 : 0)
+                                    .gesture(drag(account.id, at: index, count: matches.count), including: model.isArranging ? .all : .subviews)
                             }
                         }
+                        .coordinateSpace(name: Self.space)
                     }
                     .scrollIndicators(.never) // a cut-off row shows there is more
                     .frame(height: listHeight)
@@ -72,6 +87,63 @@ struct ListView: View {
         }
         .onAppear { searching = true }
         .onChange(of: model.dialog == nil) { _, closed in if closed { searching = true } }
+        .onChange(of: model.isArranging) { dragID = nil }
+    }
+
+    private static let space = "arrange"
+
+    /// The dragged tile follows the pointer. The tiles it passes, once it's more than halfway
+    /// over them, slide over to fill the gap it left.
+    private func offset(at index: Int, of id: UUID, count: Int) -> CGFloat {
+        guard let dragID else { return 0 }
+        if id == dragID {
+            // Past either end it stretches, as if held back.
+            let top = -CGFloat(dragFrom) * pitch, bottom = CGFloat(count - 1 - dragFrom) * pitch
+            if dragY < top { return top + (dragY - top) * 0.3 }
+            if dragY > bottom { return bottom + (dragY - bottom) * 0.3 }
+            return dragY
+        }
+        if dragFrom < dragTo, index > dragFrom, index <= dragTo { return -pitch }
+        if dragFrom > dragTo, index >= dragTo, index < dragFrom { return pitch }
+        return 0
+    }
+
+    /// Where a tile would land if the drag ended now, so the numbers update as tiles move.
+    private func slot(at index: Int, of id: UUID) -> Int {
+        if id == dragID { return dragTo }
+        if dragFrom < dragTo, index > dragFrom, index <= dragTo { return index - 1 }
+        if dragFrom > dragTo, index >= dragTo, index < dragFrom { return index + 1 }
+        return index
+    }
+
+    private func drag(_ id: UUID, at index: Int, count: Int) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                if dragID == nil {
+                    guard model.search.isEmpty else { return }
+                    dragID = id; dragFrom = index; dragTo = index
+                    model.selection = id
+                }
+                guard dragID == id else { return }
+                NSCursor.closedHand.set()
+                dragY = value.translation.height
+                let target = min(max(dragFrom + Int((dragY / pitch).rounded()), 0), count - 1)
+                if target != dragTo { withAnimation(settle) { dragTo = target } }
+            }
+            .onEnded { _ in
+                guard dragID == id else { return }
+                let from = dragFrom, to = dragTo
+                // Let go past the top or bottom: it springs back, and the cat bumps its head.
+                let beyond = dragY < -CGFloat(from) * pitch - pitch * 0.35 ? -1
+                    : dragY > CGFloat(count - 1 - from) * pitch + pitch * 0.35 ? 1 : 0
+                withAnimation(settle) {
+                    model.move(id, to: to)
+                    dragID = nil
+                    dragY = 0
+                }
+                NSCursor.openHand.set()
+                if to == from, beyond != 0 { model.reorder(id, by: beyond) }
+            }
     }
 }
 
@@ -79,6 +151,7 @@ struct AccountRow: View {
     let account: OTPAccount
     /// Place in the whole list, from 1.
     let position: Int
+    var isDragging = false
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
@@ -89,7 +162,7 @@ struct AccountRow: View {
 
     var body: some View {
         KeyframeAnimator(initialValue: Bump(), trigger: reduceMotion ? 0 : push?.token ?? 0) { bump in
-            let lifted = push != nil
+            let lifted = push != nil || isDragging
             let catAbove = (push?.step ?? -1) > 0
             content
                 .background(lifted ? .clear : isSelected ? Color.blush : hovering ? Color.blush.opacity(0.5) : .clear)
@@ -108,6 +181,10 @@ struct AccountRow: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .onContinuousHover { phase in
+            guard model.isArranging, !isDragging else { return }
+            if case .active = phase { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+        }
         .onTapGesture { if model.isArranging { model.screen = .edit(account.id) } else { model.use(account) } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -120,20 +197,6 @@ struct AccountRow: View {
     private func move(by step: Int) {
         model.selection = account.id
         model.reorder(account.id, by: step)
-    }
-
-    /// Shown instead of the timer while arranging. At either end they still work, so the cat bumps its head.
-    private var moveButtons: some View {
-        HStack(spacing: 8) {
-            ForEach([-1, 1], id: \.self) { step in
-                let name = step < 0 ? "Move up" : "Move down"
-                Button { move(by: step) } label: {
-                    Sprite(rows: step < 0 ? PixelArt.arrowUp : PixelArt.arrowDown, tint: .ink)
-                        .frame(width: 44, height: 28).pixelBox(.cream).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help(name).accessibilityLabel(name)
-            }
-        }
     }
 
     /// A push only squashes the cat. At either end the block bumps the wall and bounces back onto its head.
@@ -173,7 +236,9 @@ struct AccountRow: View {
 
     private var content: some View {
         Group {
-            if account.type == .totp {
+            if model.isArranging {
+                tile
+            } else if account.type == .totp {
                 // Aligned to whole seconds so codes change exactly when they should.
                 TimelineView(.periodic(from: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)), by: 1)) { context in
                     let left = Int(account.remainingSeconds(at: context.date).rounded(.up))
@@ -207,28 +272,43 @@ struct AccountRow: View {
                     .foregroundStyle(expiring || model.copied == account.id ? Color.rose : code == nil ? .inkSoft : .violet)
                     .accessibilityLabel(code.map { $0.map(String.init).joined(separator: " ") } ?? "No code")
                 Spacer(minLength: 0)
-                if model.isArranging { moveButtons } else { trailing() }
+                trailing()
             }
             .frame(height: 28)
         }
         .padding(.leading, Self.textInset).padding(.trailing, Grid.gutter)
         .frame(height: Grid.row)
-        // The cursor sits in the margin, then the number, then the text.
-        .overlay(alignment: .leading) {
-            HStack(spacing: 0) {
-                // The lifted block already shows which row it is.
-                Sprite(rows: PixelArt.cursor, tint: .rose).opacity(isSelected && push == nil ? 1 : 0)
-                Text("\(position)").font(.body8).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(isSelected ? Color.rose : .inkSoft)
-                    .frame(width: Self.textInset - 24, alignment: .center)
-                    .accessibilityLabel("Number \(position)")
-            }
-            .padding(.leading, 4)
+        .overlay(alignment: .leading) { numberColumn }
+    }
+
+    /// While arranging: a short tile with just the name, and a grip to drag it by.
+    private var tile: some View {
+        HStack(spacing: Grid.item) {
+            MarqueeText(text: account.label).help(account.label)
+            Sprite(rows: PixelArt.grip, tint: .inkSoft)
         }
+        .padding(.leading, Self.textInset).padding(.trailing, Grid.gutter + 4)
+        .frame(height: Self.tileHeight)
+        .overlay(alignment: .leading) { numberColumn }
+    }
+
+    /// The cursor sits in the margin, then the number, then the text.
+    private var numberColumn: some View {
+        HStack(spacing: 0) {
+            // The lifted block already shows which row it is.
+            Sprite(rows: PixelArt.cursor, tint: .rose).opacity(isSelected && push == nil && !isDragging ? 1 : 0)
+            Text("\(position)").font(.body8).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(isSelected ? Color.rose : .inkSoft)
+                .frame(width: Self.textInset - 24, alignment: .center)
+                .accessibilityLabel("Number \(position)")
+        }
+        .padding(.leading, 4)
     }
 
     /// Margin for the cursor, a column for numbers up to 99, and a gap before the text.
     static let textInset: CGFloat = 56
+    /// Row height while arranging.
+    static let tileHeight: CGFloat = 48
 }
 
 /// How a row and its cat move during one push. Distances are in points.

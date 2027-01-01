@@ -121,7 +121,7 @@ struct RootView: View {
         case .list:
             if store.accounts.isEmpty { return "Paste or drop an image" }
             if model.matches.isEmpty { return "" }
-            return model.isArranging ? "Click an account to rename it" : "Press Return to copy"
+            return model.isArranging ? "Drag to reorder, click to rename" : "Press Return to copy"
         case .add: return "Paste or drop an image"
         case .export: return "Don't share this code"
         case .camera, .manual, .settings, .edit: return ""

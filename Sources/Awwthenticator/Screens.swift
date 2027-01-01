@@ -198,48 +198,44 @@ struct SettingsView: View {
     }
 }
 
-/// What the app can do, briefly, and every shortcut.
+/// Every shortcut, then a few notes on what's where.
 struct HelpView: View {
-    private let topics: [(title: String, lines: [String])] = [
+    private let keys: [(keys: String, action: String)] = [
+        ("Control-Option-A", "Open or close, from any app"),
+        ("Up, Down", "Pick an account"),
+        ("Return", "Copy its code"),
+        ("Option-Up, Down", "Move it"),
+        ("Command-N", "Add an account"),
+        ("Command-V", "Paste a QR code or link"),
+        ("Command-,", "Settings"),
+        ("Command-?", "Help"),
+        ("Escape", "Back, or close"),
+    ]
+
+    private let notes: [(title: String, lines: [String])] = [
         ("Codes", [
-            "Type to search. Up and Down choose an account.",
-            "Return or a click copies the code and closes the window.",
-            "Counter-based codes show Get code. Each press uses one up.",
-            "Long names scroll so you can read them.",
+            "Click a code to copy it. Type to search.",
+            "Counter codes need a click on Get code. Each one works once.",
         ]),
         ("Adding", [
-            "Add scans your screen or the camera, opens an image, or takes a setup key.",
-            "You can also paste a QR code image or a setup link, or drop an image on the window.",
+            "Click Add, then scan your screen or a camera, open an image, or type the key.",
+            "You can also paste a QR code or drop an image here.",
         ]),
-        ("Reordering and renaming", [
-            "Press Edit, then drag an account by its grip.",
-            "Click an account while editing to rename it.",
-            "Option-Up and Option-Down move the chosen account. The cat helps.",
+        ("Reordering", [
+            "Click Edit and drag by the grip. Click an account to rename it.",
         ]),
         ("Removing", [
-            "Edit, click the account, then Remove. Say Yes, then confirm with Touch ID or your password.",
+            "Edit, click the account, then Remove. You'll confirm twice: Yes, then Touch ID.",
             "Turn off two-factor on the site first.",
         ]),
         ("Your phone", [
-            "Settings > Export shows QR codes for Google Authenticator: Transfer accounts > Import.",
-            "To bring accounts here, scan Google's export with Add.",
+            "Settings > Export, then scan the codes in Google Authenticator.",
+            "Coming from Google? Scan its export with Add.",
         ]),
-        ("Keeping keys safe", [
-            "Keys stay in this Mac's Keychain. The app has no network access.",
-            "Require unlock in Settings hides codes behind Touch ID or your password.",
+        ("Privacy", [
+            "Keys stay in this Mac's Keychain. Nothing goes online.",
+            "Turn on Require unlock to keep codes behind Touch ID or your password.",
         ]),
-    ]
-
-    private let keys: [(keys: String, action: String)] = [
-        ("Control-Option-A", "Open or close from any app"),
-        ("Up, Down", "Choose an account"),
-        ("Return", "Copy the code"),
-        ("Option-Up, Down", "Move the account"),
-        ("Command-N", "Add an account"),
-        ("Command-V", "Import a copied QR code or link"),
-        ("Command-,", "Settings"),
-        ("Command-?", "This help"),
-        ("Escape", "Go back or close"),
     ]
 
     var body: some View {
@@ -249,33 +245,33 @@ struct HelpView: View {
     }
 
     var content: some View {
-            VStack(alignment: .leading, spacing: Grid.group) {
-                ForEach(topics, id: \.title) { topic in
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(topic.title).font(.body8)
-                        ForEach(topic.lines, id: \.self) { line in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Sprite(rows: PixelArt.heart, pixel: 1)
-                                Text(line).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
+        VStack(alignment: .leading, spacing: Grid.group) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Shortcuts").font(.body8)
+                ForEach(keys, id: \.keys) { key in
+                    HStack(alignment: .firstTextBaseline, spacing: Grid.item) {
+                        Text(key.keys).font(.small8).frame(width: 170, alignment: .leading)
+                        Text(key.action).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                DottedLine()
+            }
+            DottedLine()
+            ForEach(notes, id: \.title) { note in
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Shortcuts").font(.body8)
-                    ForEach(keys, id: \.keys) { key in
-                        HStack(alignment: .firstTextBaseline, spacing: Grid.item) {
-                            Text(key.keys).font(.small8).frame(width: 170, alignment: .leading)
-                            Text(key.action).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
+                    Text(note.title).font(.body8)
+                    ForEach(note.lines, id: \.self) { line in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Sprite(rows: PixelArt.heart, pixel: 1)
+                            Text(line).font(.small8).foregroundStyle(Color.inkSoft).lineSpacing(5)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }
-            .padding(Grid.gutter)
+        }
+        .padding(Grid.gutter)
     }
 }
 

@@ -22,6 +22,15 @@ struct ListView: View {
                     PromptField(title: "Search", prompt: "Search", text: $model.search).focused($searching)
                 }
                 .padding(.horizontal, 12).frame(height: Grid.control).pixelBox(.white)
+                Button { model.isArranging.toggle() } label: {
+                    HStack(spacing: 7) {
+                        Sprite(rows: PixelArt.pencil, tint: .ink)
+                        Text(model.isArranging ? "Done" : "Edit")
+                    }
+                }
+                .buttonStyle(PixelButtonStyle(kind: model.isArranging ? .primary : .plain))
+                .help(model.isArranging ? "Finish moving accounts" : "Move or rename accounts")
+                .disabled(store.accounts.isEmpty)
                 Button { model.screen = .add } label: {
                     HStack(spacing: 7) { Sprite(rows: PixelArt.plus, tint: .ink); Text("Add") }
                 }
@@ -99,11 +108,32 @@ struct AccountRow: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture { model.use(account) }
+        .onTapGesture { if model.isArranging { model.screen = .edit(account.id) } else { model.use(account) } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.use(account) }
         .accessibilityAction(named: "Edit") { model.screen = .edit(account.id) }
+        .accessibilityAction(named: "Move up") { move(by: -1) }
+        .accessibilityAction(named: "Move down") { move(by: 1) }
+    }
+
+    private func move(by step: Int) {
+        model.selection = account.id
+        model.reorder(account.id, by: step)
+    }
+
+    /// Shown instead of the timer while arranging. At either end they still work, so the cat bumps its head.
+    private var moveButtons: some View {
+        HStack(spacing: 8) {
+            ForEach([-1, 1], id: \.self) { step in
+                let name = step < 0 ? "Move up" : "Move down"
+                Button { move(by: step) } label: {
+                    Sprite(rows: step < 0 ? PixelArt.arrowUp : PixelArt.arrowDown, tint: .ink)
+                        .frame(width: 44, height: 28).pixelBox(.cream).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help(name).accessibilityLabel(name)
+            }
+        }
     }
 
     /// A push only squashes the cat. At either end the block bumps the wall and bounces back onto its head.
@@ -169,11 +199,6 @@ struct AccountRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 MarqueeText(text: account.label).help(account.label)
-                Spacer(minLength: 0)
-                Button { model.screen = .edit(account.id) } label: {
-                    Sprite(rows: PixelArt.pencil, tint: .inkSoft).frame(width: 28, height: 20, alignment: .trailing).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).opacity(hovering || isSelected ? 1 : 0).help("Edit").accessibilityHidden(true)
             }
             .frame(height: 20)
             HStack(spacing: 8) {
@@ -182,7 +207,7 @@ struct AccountRow: View {
                     .foregroundStyle(expiring || model.copied == account.id ? Color.rose : code == nil ? .inkSoft : .violet)
                     .accessibilityLabel(code.map { $0.map(String.init).joined(separator: " ") } ?? "No code")
                 Spacer(minLength: 0)
-                trailing()
+                if model.isArranging { moveButtons } else { trailing() }
             }
             .frame(height: 28)
         }

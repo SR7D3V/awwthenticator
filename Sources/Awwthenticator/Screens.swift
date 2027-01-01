@@ -127,18 +127,9 @@ struct EditView: View {
     private var canSave: Bool { !(newIssuer.isEmpty && newName.isEmpty) }
 
     var body: some View {
-        let index = store.accounts.firstIndex { $0.id == account.id } ?? 0
         VStack(alignment: .leading, spacing: Grid.group) {
             PixelField(title: "Service", prompt: "Optional", text: $issuer)
             PixelField(title: "Account", prompt: "Name or email", text: $name)
-            VStack(alignment: .leading, spacing: 7) {
-                Text("Position: \(index + 1) of \(store.accounts.count)").font(.small8).foregroundStyle(Color.inkSoft)
-                HStack(spacing: Grid.item) {
-                    Button { model.reorder(account.id, by: -1) } label: { Text("Move up").frame(maxWidth: .infinity) }.disabled(index == 0)
-                    Button { model.reorder(account.id, by: 1) } label: { Text("Move down").frame(maxWidth: .infinity) }.disabled(index == store.accounts.count - 1)
-                }
-                .buttonStyle(PixelButtonStyle())
-            }
             HStack(spacing: Grid.item) {
                 Button("Remove…") { model.askToRemove(account) }.buttonStyle(PixelButtonStyle())
                 Button { save() } label: { Text("Save").frame(maxWidth: .infinity) }

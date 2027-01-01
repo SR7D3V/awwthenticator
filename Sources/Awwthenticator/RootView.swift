@@ -118,7 +118,10 @@ struct RootView: View {
     private var hint: String {
         if lock.isLocked { return "" }
         switch model.screen {
-        case .list: return store.accounts.isEmpty ? "Paste or drop an image" : model.matches.isEmpty ? "" : "Press Return to copy"
+        case .list:
+            if store.accounts.isEmpty { return "Paste or drop an image" }
+            if model.matches.isEmpty { return "" }
+            return model.isArranging ? "Click an account to rename it" : "Press Return to copy"
         case .add: return "Paste or drop an image"
         case .export: return "Don't share this code"
         case .camera, .manual, .settings, .edit: return ""

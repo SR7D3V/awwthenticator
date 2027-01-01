@@ -114,6 +114,8 @@ enum PixelArt {
     static let back = ["...K...", "..KK...", ".KKKKKK", "KKKKKKK", ".KKKKKK", "..KK...", "...K..."]
     static let plus = ["..KK..", "..KK..", "KKKKKK", "KKKKKK", "..KK..", "..KK.."]
     static let pencil = [".....KK", "....K.K", "...K.K.", "..K.K..", ".K.K...", "KKK....", "KK....."]
+    static let arrowUp = ["...K...", "..KKK..", ".KKKKK.", "KKKKKKK"]
+    static let arrowDown = ["KKKKKKK", ".KKKKK.", "..KKK..", "...K..."]
     static let cursor = ["K...", "KK..", "KKK.", "KKKK", "KKK.", "KK..", "K..."]
     static let search = [".KKK...", "K...K..", "K...K..", "K...K..", ".KKKK..", "....KK.", ".....KK"]
     static let reload = [".KKKK.K", "K....KK", "K...KKK", "K......", "K.....K", "K....K.", ".KKKK.."]

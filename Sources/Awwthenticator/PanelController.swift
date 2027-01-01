@@ -199,7 +199,9 @@ final class PanelController: NSObject {
             return false
         }
         if key == kVK_Escape {
-            if model.screen != .list { model.goBack() } else if !model.search.isEmpty { model.search = "" } else { close() }
+            if model.screen != .list { model.goBack() }
+            else if model.isArranging { model.isArranging = false }
+            else if !model.search.isEmpty { model.search = "" } else { close() }
             return true
         }
         if model.isChoosingHowToAdd {
@@ -219,7 +221,7 @@ final class PanelController: NSObject {
             return true
         case kVK_Return, kVK_ANSI_KeypadEnter:
             guard !event.isARepeat, let account = model.matches.first(where: { $0.id == model.selection }) else { return true }
-            model.use(account)
+            if model.isArranging { model.screen = .edit(account.id) } else { model.use(account) }
             return true
         default: return false
         }

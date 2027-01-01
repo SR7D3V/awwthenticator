@@ -67,6 +67,8 @@ final class AppModel: ObservableObject {
         let token: Int
     }
     @Published private(set) var push: Push?
+    /// The list shows arrows for moving accounts, and clicking a row opens its details.
+    @Published var isArranging = false { didSet { if isArranging { search = "" } } }
     private var pushCount = 0
     private var pushEnd: Task<Void, Never>?
 
@@ -142,6 +144,7 @@ final class AppModel: ObservableObject {
         addChoice = .screen
         pushEnd?.cancel()
         push = nil
+        isArranging = false
     }
 
     func goBack() {

@@ -103,7 +103,9 @@ public enum OTPLink {
         let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let issuer = issuer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let colon = label.firstIndex(of: ":") else { return (issuer, label) }
-        let prefix = label[..<colon].trimmingCharacters(in: .whitespaces)
+        // Some services form-encode the issuer part ("My+Company"). The account part keeps
+        // its "+", which emails such as me+tag@site.com use.
+        let prefix = label[..<colon].replacingOccurrences(of: "+", with: " ").trimmingCharacters(in: .whitespaces)
         let rest = label[label.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         if issuer.isEmpty { return (prefix, rest) }
         return prefix.caseInsensitiveCompare(issuer) == .orderedSame ? (issuer, rest) : (issuer, label)
